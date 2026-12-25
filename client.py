@@ -1,9 +1,9 @@
-import socket, threading, pygame, json
+import socket, threading, pygame, json, time
 
 client=socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 client.connect(("127.0.0.1", 9800))
 
-BG = (0, 0, 0)
+BG = (255, 255, 255)
 SIZE = 63
 desk = [[None for _ in range(8)] for _ in range(8)]
 figures = []
@@ -11,6 +11,37 @@ enemy_figures = []
 is_white = True
 changed = False
 is_start = True
+step = is_white
+pos = None
+mouse_pos = [0, 0]
+is_lk = False
+second_pos = None
+
+def is_figure(pos):
+    for i in figures:
+        if i[1] == pos:
+            return True
+
+    for i in enemy_figures:
+        if i[1] == pos:
+            return True
+
+
+def can_move(index, sec_pos):
+    if figures[index][0] == 0:
+        if figures[index][1][0] == 6:
+            if (sec_pos[0] + 1 == figures[index][1][0] or sec_pos[0] + 2 == figures[index][1][0]) and not is_figure(
+                    sec_pos):
+                return True
+        elif sec_pos[0] + 1 == figures[index][1][0] and not is_figure(sec_pos):
+            return True
+
+        elif sec_pos[0] + 1 == figures[index][1][0] and (
+                sec_pos[1] + 1 == figures[index][1][1] or sec_pos[1] - 1 == figures[index][1][1]) and is_figure(
+                sec_pos):
+            return True
+
+    return False
 
 def remove_figures():
     global figures, enemy_figures
@@ -24,11 +55,18 @@ def remove_figures():
 def draw_desk(c1, c2, size):
     x, y = 0, 0
     flag = True
-    for _ in range(8):
-        for _ in range(8):
+    for i in range(8):
+        for n in range(8):
             flag = not flag
             pygame.draw.rect(root, c2 if flag else c1, (x, y, size, size))
+
+            if [i, n] == pos:
+                #pygame.draw.rect(root, (0, 255, 0), (x, y, size, size), width=2)
+                pass
             x += size
+            #pygame.display.update()
+            #pygame.time.wait(100)
+
         y += size
         x = 0
         flag = not flag
@@ -52,18 +90,26 @@ def sent():
             print(msg)
             client.sendall(len(msg).to_bytes(4, "big") + msg)
             changed = False
+        else:   time.sleep(1)
 
 def change_pos():
-    global changed, figures
+    global changed, figures, pos, second_pos
 
-    print(figures[0][1][0])
-    figures[0][1][0] = 5
-    print(figures[0][1][0])
+    for i in range(len(figures)):
+        if figures[i][1] == pos:
+            if can_move(i, second_pos):
+                for n in enemy_figures:
+                    if n[1] == second_pos:
+                        enemy_figures.remove(n)
+                        break
+                figures[i][1] = second_pos
+            pos, second_pos = None, None
+            break
 
     changed = True
 
 def listened():
-    global is_white, is_start, enemy_figures
+    global is_white, is_start, enemy_figures, step
     while 1:
         if not is_start:
             lb = b""
@@ -95,6 +141,8 @@ def listened():
                 is_start = False
                 print(is_white)
                 remove_figures()
+                step = is_white
+        time.sleep(0.05)
 
 
 th=threading.Thread(target=sent)
@@ -114,9 +162,21 @@ while 1:
         elif e.type == pygame.KEYDOWN:
             if e.key == pygame.K_f:
                 change_pos()
+        if e.type == pygame.MOUSEBUTTONDOWN:
+            mouse_pos = pygame.mouse.get_pos()
+            if not pos:
+                pos = [mouse_pos[1] // SIZE, mouse_pos[0] // SIZE]
+                is_lk = True
+            else:
+                second_pos = [mouse_pos[1] // SIZE, mouse_pos[0] // SIZE]
+                change_pos()
 
     draw_desk((255, 255, 255), (120, 120, 120), SIZE)
     draw_figures(SIZE)
+    if pos and not second_pos:
+        print((mouse_pos[0] // SIZE)*SIZE)
+        pygame.draw.rect(root, (0, 255, 0), ((mouse_pos[0] // SIZE)*SIZE, (mouse_pos[1] // SIZE)*SIZE, SIZE, SIZE), width=2)
+        is_lk = False
 
     pygame.display.flip()
     root.fill(BG)

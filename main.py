@@ -16,6 +16,7 @@ enemy_figures = []
 is_white = random.choice([True, False])
 changed = True
 is_start = True
+step = is_white
 
 def ss():
     global figures, enemy_figures
@@ -89,11 +90,6 @@ def draw_figures(size):
 
 def change_pos():
     global changed, figures
-
-    print(figures[0][1][0])
-    figures[0][1][0] = 5
-    print(figures[0][1][0])
-
     changed = True
 
 def sent():
